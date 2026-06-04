@@ -4,6 +4,7 @@ import { BELL_STYLE_OPTIONS, playBell } from '../audio/bells'
 
 export function SettingsPanel({ settings, onChange }) {
   const speechMin = Math.round(settings.speechDurationSec / 60)
+  const replyMin = Math.round(settings.replySpeechDurationSec / 60)
   const protSec = settings.protectedEdgeSec
   const [voices, setVoices] = useState([])
 
@@ -60,12 +61,12 @@ export function SettingsPanel({ settings, onChange }) {
     >
       <h3 className="text-sm font-semibold text-white">Session settings</h3>
       <p className="mt-1 text-xs text-slate-500">
-        Custom durations apply to formats without per-speech overrides. Protected edges auto-shrink on short speeches.
+        Main and reply speech lengths apply across their speaker groups. The final protected minute stays fixed at 60 seconds.
       </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="block space-y-2">
-          <span className="text-xs font-medium text-slate-400">Speech length (minutes)</span>
+          <span className="text-xs font-medium text-slate-400">Main speech length (minutes)</span>
           <input
             type="range"
             min={2}
@@ -90,11 +91,36 @@ export function SettingsPanel({ settings, onChange }) {
         </label>
 
         <label className="block space-y-2">
-          <span className="text-xs font-medium text-slate-400">Protected first / final (seconds)</span>
+          <span className="text-xs font-medium text-slate-400">Reply speech length (minutes)</span>
+          <input
+            type="range"
+            min={1}
+            max={10}
+            step={1}
+            value={replyMin}
+            onChange={(e) =>
+              onChange({ replySpeechDurationSec: Number(e.target.value) * 60 })
+            }
+            className="w-full accent-cyan-400"
+          />
+          <div className="flex items-center text-xs tabular-nums text-slate-300">
+            <input
+              type="number"
+              min={1}
+              value={replyMin}
+              onChange={(e) => onChange({ replySpeechDurationSec: Number(e.target.value) * 60 })}
+              className="w-12 rounded bg-transparent px-1 py-0.5 outline-none hover:bg-white/5 focus:bg-white/10 focus:ring-1 focus:ring-cyan-400"
+            />
+            <span>min</span>
+          </div>
+        </label>
+
+        <label className="block space-y-2">
+          <span className="text-xs font-medium text-slate-400">First protected time for main speeches (seconds)</span>
           <input
             type="range"
             min={30}
-            max={90}
+            max={120}
             step={5}
             value={protSec}
             onChange={(e) => onChange({ protectedEdgeSec: Number(e.target.value) })}
@@ -104,6 +130,7 @@ export function SettingsPanel({ settings, onChange }) {
             <input
               type="number"
               min={0}
+              max={120}
               value={protSec}
               onChange={(e) => onChange({ protectedEdgeSec: Number(e.target.value) })}
               className="w-12 rounded bg-transparent px-1 py-0.5 outline-none hover:bg-white/5 focus:bg-white/10 focus:ring-1 focus:ring-violet-400"

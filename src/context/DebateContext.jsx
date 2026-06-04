@@ -15,8 +15,18 @@ import { subscribeRemote } from '../utils/remoteChannel'
 
 const DebateContext = createContext(null)
 
+const DEFAULT_ROUND_INFO = {
+  motion: '',
+  governmentTeam: '',
+  oppositionTeam: '',
+}
+
 function withIds(speakers) {
   return speakers.map((s, i) => ({ ...s, id: `sp-${i}-${s.role}` }))
+}
+
+function isReplySpeaker(speaker) {
+  return speaker?.speechType === 'reply' || speaker?.allowPois === false
 }
 
 export function DebateProvider({ children }) {
@@ -28,10 +38,11 @@ export function DebateProvider({ children }) {
   const [isRunning, setIsRunning] = useState(false)
   const [notification, setNotification] = useState(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [roundInfo, setRoundInfo] = useState(DEFAULT_ROUND_INFO)
 
   const fullscreenElRef = useRef(null)
   const speakersRef = useRef([])
-  const boundaryRef = useRef({ poiOpen: false, poiClose: false, over: false })
+  const boundaryRef = useRef({ poiOpen: false, poiClose: false, finalMinute: false, over: false })
   const lastTickRef = useRef(null)
   const rafRef = useRef(null)
 
@@ -42,16 +53,25 @@ export function DebateProvider({ children }) {
   const currentSpeechTotalSec = useMemo(() => {
     const sp = speakers[currentIndex]
     if (!sp) return settings.speechDurationSec
+    if (isReplySpeaker(sp)) return settings.replySpeechDurationSec
     return sp.durationSec ?? settings.speechDurationSec
-  }, [speakers, currentIndex, settings.speechDurationSec])
+  }, [speakers, currentIndex, settings.speechDurationSec, settings.replySpeechDurationSec])
+
+  const currentSpeakerAllowsPois = !isReplySpeaker(speakers[currentIndex])
 
   const phase = useMemo(
-    () => getTimerPhase(elapsedSec, currentSpeechTotalSec, settings.protectedEdgeSec),
-    [elapsedSec, currentSpeechTotalSec, settings.protectedEdgeSec],
+    () =>
+      getTimerPhase(
+        elapsedSec,
+        currentSpeechTotalSec,
+        settings.protectedEdgeSec,
+        currentSpeakerAllowsPois,
+      ),
+    [elapsedSec, currentSpeechTotalSec, settings.protectedEdgeSec, currentSpeakerAllowsPois],
   )
 
   const resetBoundaryFlags = useCallback(() => {
-    boundaryRef.current = { poiOpen: false, poiClose: false, over: false }
+    boundaryRef.current = { poiOpen: false, poiClose: false, finalMinute: false, over: false }
   }, [])
 
   const pushNotification = useCallback(
@@ -83,6 +103,14 @@ export function DebateProvider({ children }) {
         pushNotification({
           title: 'POIs Not Allowed',
           subtitle: 'Final minute — protected time.',
+          variant: 'warn',
+        })
+      } else if (kind === 'final-minute') {
+        if (settings.soundEnabled) void playBell(vol, bellStyle)
+        speak('Final minute.', voice, voiceName)
+        pushNotification({
+          title: 'Final Minute',
+          subtitle: 'Reply speeches have no POIs.',
           variant: 'warn',
         })
       } else if (kind === 'time-over') {
@@ -161,7 +189,7 @@ export function DebateProvider({ children }) {
         const total = currentSpeechTotalSec
         const edge = settings.protectedEdgeSec
         const next = Math.min(prev + dt, total + 0.01)
-        const crossed = findCrossedBoundary(prev, next, total, edge)
+        const crossed = findCrossedBoundary(prev, next, total, edge, currentSpeakerAllowsPois)
 
         if (crossed === 'poi-open' && !boundaryRef.current.poiOpen) {
           boundaryRef.current.poiOpen = true
@@ -169,6 +197,9 @@ export function DebateProvider({ children }) {
         } else if (crossed === 'poi-close' && !boundaryRef.current.poiClose) {
           boundaryRef.current.poiClose = true
           handleBoundary('poi-close')
+        } else if (crossed === 'final-minute' && !boundaryRef.current.finalMinute) {
+          boundaryRef.current.finalMinute = true
+          handleBoundary('final-minute')
         } else if (crossed === 'time-over' && !boundaryRef.current.over) {
           boundaryRef.current.over = true
           handleBoundary('time-over')
@@ -187,7 +218,13 @@ export function DebateProvider({ children }) {
       rafRef.current = null
       lastTickRef.current = null
     }
-  }, [isRunning, currentSpeechTotalSec, settings.protectedEdgeSec, handleBoundary])
+  }, [
+    isRunning,
+    currentSpeechTotalSec,
+    settings.protectedEdgeSec,
+    currentSpeakerAllowsPois,
+    handleBoundary,
+  ])
 
   const setFormat = useCallback((f) => {
     setFormatState(f)
@@ -199,12 +236,17 @@ export function DebateProvider({ children }) {
     setSettings((s) => ({
       ...s,
       speechDurationSec: f.defaultSpeechSec,
+      replySpeechDurationSec: f.defaultReplySpeechSec ?? s.replySpeechDurationSec,
       protectedEdgeSec: f.defaultProtectedSec,
     }))
   }, [resetBoundaryFlags])
 
   const updateSettings = useCallback((partial) => {
     setSettings((s) => ({ ...s, ...partial }))
+  }, [])
+
+  const updateRoundInfo = useCallback((partial) => {
+    setRoundInfo((info) => ({ ...info, ...partial }))
   }, [])
 
   const startPause = useCallback(() => {
@@ -257,6 +299,7 @@ export function DebateProvider({ children }) {
     setIsRunning(false)
     resetBoundaryFlags()
     setNotification(null)
+    setRoundInfo(DEFAULT_ROUND_INFO)
   }, [resetBoundaryFlags])
 
   const value = useMemo(
@@ -270,9 +313,11 @@ export function DebateProvider({ children }) {
       phase,
       notification,
       isFullscreen,
+      roundInfo,
       currentSpeechTotalSec,
       setFormat,
       updateSettings,
+      updateRoundInfo,
       startPause,
       resetSpeech,
       nextSpeaker,
@@ -292,9 +337,11 @@ export function DebateProvider({ children }) {
       phase,
       notification,
       isFullscreen,
+      roundInfo,
       currentSpeechTotalSec,
       setFormat,
       updateSettings,
+      updateRoundInfo,
       startPause,
       resetSpeech,
       nextSpeaker,

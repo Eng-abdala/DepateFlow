@@ -7,6 +7,8 @@ function phaseLabel(phase) {
       return 'Protected time'
     case 'poi':
       return 'POIs allowed'
+    case 'no-pois':
+      return 'No POIs'
     case 'final-minute':
       return 'Final minute'
     case 'over':
@@ -29,6 +31,12 @@ function phaseColors(phase) {
         ring: 'stroke-amber-300/95',
         glow: 'shadow-[0_0_120px_-20px_rgba(251,191,36,0.5)]',
         text: 'text-amber-200',
+      }
+    case 'no-pois':
+      return {
+        ring: 'stroke-slate-300/90',
+        glow: 'shadow-[0_0_100px_-28px_rgba(203,213,225,0.45)]',
+        text: 'text-slate-200',
       }
     case 'final-minute':
       return {

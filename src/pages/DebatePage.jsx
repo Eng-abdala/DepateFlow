@@ -20,9 +20,11 @@ export function DebatePage() {
     phase,
     notification,
     settings,
+    roundInfo,
     currentSpeechTotalSec,
     isFullscreen,
     updateSettings,
+    updateRoundInfo,
     startPause,
     resetSpeech,
     nextSpeaker,
@@ -79,6 +81,7 @@ export function DebatePage() {
               speaker={currentSpeaker}
               indexDisplay={idxLabel}
               flashingEnabled={settings.flashingAlerts}
+              roundInfo={roundInfo}
             />
           ) : (
             <div key="normal" className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -136,6 +139,7 @@ export function DebatePage() {
                 </div>
 
                 <div className="flex flex-col gap-6">
+                  <RoundInfoPanel roundInfo={roundInfo} onChange={updateRoundInfo} />
                   <SpeakerList speakers={speakers} currentIndex={currentIndex} />
                   <SettingsPanel settings={settings} onChange={updateSettings} />
                 </div>
@@ -161,5 +165,53 @@ export function DebatePage() {
         ) : null}
       </div>
     </>
+  )
+}
+
+function RoundInfoPanel({ roundInfo, onChange }) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-slate-950/55 p-4 backdrop-blur-xl sm:p-5">
+      <h3 className="text-sm font-semibold text-white">Round display</h3>
+      <p className="mt-1 text-xs text-slate-500">
+        These appear on the fullscreen timer for the room.
+      </p>
+
+      <div className="mt-4 flex flex-col gap-3">
+        <label className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-slate-400">Motion</span>
+          <textarea
+            rows={3}
+            value={roundInfo.motion}
+            onChange={(e) => onChange({ motion: e.target.value })}
+            placeholder="This House would..."
+            className="min-h-20 resize-y rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-400/40 focus:ring-1 focus:ring-cyan-400/25"
+          />
+        </label>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-2">
+            <span className="text-xs font-medium text-slate-400">Proposition / Government team</span>
+            <input
+              type="text"
+              value={roundInfo.governmentTeam}
+              onChange={(e) => onChange({ governmentTeam: e.target.value })}
+              placeholder="Team name"
+              className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-400/40 focus:ring-1 focus:ring-cyan-400/25"
+            />
+          </label>
+
+          <label className="flex flex-col gap-2">
+            <span className="text-xs font-medium text-slate-400">Opposition team</span>
+            <input
+              type="text"
+              value={roundInfo.oppositionTeam}
+              onChange={(e) => onChange({ oppositionTeam: e.target.value })}
+              placeholder="Team name"
+              className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-violet-400/40 focus:ring-1 focus:ring-violet-400/25"
+            />
+          </label>
+        </div>
+      </div>
+    </section>
   )
 }
